@@ -1,0 +1,48 @@
+name: Security review
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run export:source
+      - name: Install pinned Gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          printf '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  %s\n' "$RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan source and history
+        run: |
+          "$RUNNER_TEMP/gitleaks" dir .build/source-export/DATerm --config .gitleaks.toml --redact --verbose --max-archive-depth 2
+          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --redact --verbose
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm audit
+      - name: Verify glib security backport
+        run: node scripts/verify-glib-patch.mjs
+      - name: Install GLib test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libglib2.0-dev pkg-config
+      - name: Test glib backport with optimizations
+        run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml -p daterm-glib-backport-tests
+      - run: cargo install cargo-audit --locked
+      # Verify the actual fix before allowing its advisory; still audit vendored glib.
+      - run: node scripts/audit-rust.mjs

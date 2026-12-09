@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DATerm",
+  "version": "0.5.11",
+  "identifier": "org.daterm.desktop",
+  "build": {
+    "beforeBuildCommand": "node scripts/stage-frontend.mjs",
+    "frontendDist": "../.build/release-frontend/src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "DATerm",
+        "width": 1240,
+        "height": 820,
+        "minWidth": 930,
+        "minHeight": 620,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [
+        "main"
+      ]
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "shortDescription": "Your servers, connected.",
+    "category": "DeveloperTool",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "openssh-client",
+          "libsecret-1-0"
+        ]
+      }
+    },
+    "resources": {
+      "../LICENSE": "licenses/LICENSE",
+      "../THIRD_PARTY_NOTICES.txt": "licenses/THIRD_PARTY_NOTICES.txt",
+      "../DEPENDENCIES.json": "licenses/DEPENDENCIES.json",
+      "../licenses/sources/cssparser-0.37.0.crate": "licenses/sources/cssparser-0.37.0.crate",
+      "../licenses/sources/cssparser-macros-0.7.1.crate": "licenses/sources/cssparser-macros-0.7.1.crate",
+      "../licenses/sources/dtoa-short-0.3.5.crate": "licenses/sources/dtoa-short-0.3.5.crate",
+      "../licenses/sources/glib-0.18.5.crate": "licenses/sources/glib-0.18.5.crate",
+      "../licenses/sources/option-ext-0.2.0.crate": "licenses/sources/option-ext-0.2.0.crate",
+      "../licenses/sources/selectors-0.38.0.crate": "licenses/sources/selectors-0.38.0.crate"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+title = "DATerm secret scanning"
+[extend]
+useDefault = true
+
+# Verified xterm 6.0.0 JavaScript export assignments, not credentials.
+# Match only these two literal assignments in this one file, not all vendor code.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+description = "xterm export names containing Key; official npm bytes verified by tests"
+condition = "AND"
+paths = ['''(^|/)src/vendor/xterm\.js$''']
+regexTarget = "match"
+regexes = ['''^t\.(FourKeyMap=t\.TwoKeyMap|SequencerByKey=t\.Sequencer=t\.Throttler)=void $''']
+
+# The search addon bundles the same literal xterm export assignment.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+description = "xterm search addon export names; official npm bytes verified by tests"
+condition = "AND"
+paths = ['''(^|/)src/vendor/addon-search\.js$''']
+regexTarget = "match"
+regexes = ['''^t\.SequencerByKey=t\.Sequencer=t\.Throttler=void $''']

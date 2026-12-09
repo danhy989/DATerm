@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>DATerm</title>
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="vendor/xterm.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/xterm.js"></script>
+  <script defer src="vendor/addon-search.js"></script>
+  <script defer src="vendor/addon-fit.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="core.js"></script>
+  <script defer src="forwarding.js"></script>
+  <script defer src="bridge.js"></script>
+  <script defer src="snippets.js"></script>
+  <script defer src="linux-commands.js"></script>
+  <script defer src="macros.js"></script>
+  <script defer src="workspace.js"></script>
+  <script defer src="catalog.js"></script>
+  <script defer src="remote-editor.js"></script>
+  <script defer src="remote-properties.js"></script>
+  <script defer src="sftp-navigation.js"></script>
+  <script defer src="sftp-selection.js"></script>
+  <script defer src="transfer-progress.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="titlebar" data-tauri-drag-region><span data-tauri-drag-region>DATerm</span><span class="titlebar-right" data-tauri-drag-region data-i18n="SSH WORKSPACE">SSH WORKSPACE</span></div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">d<span>›</span></div><div><strong>DATerm<span class="version"></span></strong><small data-i18n="Your servers, connected.">Your servers, connected.</small></div></div>
+      <button class="workspace-button" id="home-button"><span class="workspace-dot"></span><span data-i18n="Personal workspace">Personal workspace</span><span class="local-tag" data-i18n="LOCAL">LOCAL</span></button>
+      <div class="search-wrap"><span id="search-icon"></span><input id="search" type="search" aria-label="Tìm server" placeholder="Tìm server…" data-i18n-aria-label="Tìm server" data-i18n-placeholder="Tìm server…"><kbd id="search-shortcut">⌘ K</kbd></div>
+      <div class="section-heading"><span><span data-i18n="SERVERS">SERVERS</span> <span id="host-count">0</span></span><button id="add-host-small" class="icon-button" aria-label="Thêm server" title="Thêm server (⌘N)" data-i18n-aria-label="Thêm server">+</button></div>
+      <div class="connection-actions"><button id="quick-connect" class="text-button" data-i18n="Kết nối nhanh">Kết nối nhanh</button><button id="import-connections" class="text-button" data-i18n="Nhập kết nối" disabled>Nhập kết nối</button><button id="export-connections" class="text-button" data-i18n="Xuất JSON" disabled>Xuất JSON</button></div>
+      <div class="catalog-controls"><select id="catalog-mode" aria-label="Danh sách server" data-i18n-aria-label="Danh sách server"><option value="all" data-i18n="Tất cả server">Tất cả server</option><option value="favorites" data-i18n="Yêu thích">Yêu thích</option><option value="recent" data-i18n="Vừa mở">Vừa mở</option></select><button id="clear-recent" class="text-button hidden" data-i18n="Xoá lịch sử">Xoá lịch sử</button></div>
+      <div id="host-list" class="host-list"></div>
+      <div class="sidebar-bottom">
+        <label class="sidebar-preference">
+          <span data-i18n="Giao diện">Giao diện</span>
+          <select id="appearance">
+            <option value="system" data-i18n="Theo hệ thống">Theo hệ thống</option>
+            <option value="light" data-i18n="Sáng">Sáng</option>
+            <option value="dark" data-i18n="Tối">Tối</option>
+          </select>
+        </label>
+        <label class="sidebar-preference"><span data-i18n="Ngôn ngữ">Ngôn ngữ</span><select id="language" aria-label="Ngôn ngữ" data-i18n-aria-label="Ngôn ngữ" disabled><option value="en">English</option><option value="vi">Tiếng Việt</option><option value="ja">日本語</option></select></label>
+        <button id="public-key-button" class="subtle-button"><span class="button-icon" data-icon="key"></span> <span data-i18n="Public key của tôi">Public key của tôi</span> <span class="arrow">↗</span></button>
+        <button id="check-for-updates" class="subtle-button" aria-haspopup="dialog" disabled><span class="button-icon" data-icon="refresh"></span> <span data-i18n="Check for Updates…">Kiểm tra cập nhật…</span></button>
+        <div class="device-info"><span class="device-dot"></span><span><span data-i18n="Trên máy này">Trên máy này</span><small data-i18n="Key và cấu hình lưu cục bộ">Key và cấu hình lưu cục bộ</small></span><span class="button-icon" data-icon="lock"></span></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="workspace-header"><div><span class="eyebrow" data-i18n="WORKSPACE">WORKSPACE</span><span class="header-divider">/</span><span id="header-title">Tổng quan</span></div><div class="header-actions"><button id="restore-workspace" class="secondary-button hidden" data-i18n="Khôi phục phiên">Khôi phục phiên</button><span class="key-badge"><span class="button-icon" data-icon="shield"></span> <span data-i18n="SSH key / Mật khẩu / Agent">SSH key / Mật khẩu / Agent</span></span><button id="command-palette-button" class="secondary-button" aria-haspopup="dialog"><span class="button-icon" data-icon="search"></span><span data-i18n="Tìm nhanh">Tìm nhanh</span></button><button id="local-button" class="secondary-button"><span class="button-icon" data-icon="terminal"></span> <span data-i18n="Local terminal">Local terminal</span> <kbd id="local-shortcut">⌘ T</kbd></button></div></header>
+      <nav class="tabs" id="tabs" aria-label="Các phiên terminal" data-i18n-aria-label="Các phiên terminal"></nav>
+      <div id="macro-status" class="macro-status hidden" role="status"></div>
+      <div class="content">
+        <section id="home-view" class="home-view">
+          <div class="welcome-top"><span class="pill"><span class="tiny-dot"></span> <span data-i18n="SẴN SÀNG KẾT NỐI">SẴN SÀNG KẾT NỐI</span></span><span id="platform-label" class="muted mono">OpenSSH</span></div>
+          <div class="hero"><div class="hero-copy"><span class="eyebrow accent" data-i18n="MỘT KHÔNG GIAN LÀM VIỆC">MỘT KHÔNG GIAN LÀM VIỆC</span><h1><span class="hero-first-line" data-i18n="Mọi server.">Mọi server.</span><br><span data-i18n="Một kết nối gần hơn.">Một kết nối gần hơn.</span></h1><p><span data-i18n="SSH, terminal và truyền file — trong một cửa sổ.">SSH, terminal và truyền file — trong một cửa sổ.</span><br><span data-i18n="Đăng nhập bằng SSH key, mật khẩu hoặc SSH agent.">Đăng nhập bằng SSH key, mật khẩu hoặc SSH agent.</span></p><div class="hero-actions"><button id="add-host-hero" class="primary-button"><span>+</span> Thêm server đầu tiên</button><button id="hero-local" class="text-button"><span data-i18n="Mở terminal local">Mở terminal local</span> <span>↗</span></button></div></div><div class="terminal-art" aria-hidden="true"><div class="art-top"><i></i><i></i><i></i><span>secure connection</span><b>↗</b></div><div class="art-content"><span class="art-command">user<span>@</span>workspace <b>~</b></span><div class="art-prompt">❯ <span>ssh</span> <em>your-next-server</em><i></i></div><div class="art-line"></div><div class="art-line short"></div><div class="art-encrypted"><span>⌘</span> <span data-i18n="YOUR KEY. YOUR MACHINE.">YOUR KEY. YOUR MACHINE.</span></div></div></div></div>
+          <div class="quick-start"><div class="section-title"><h2 data-i18n="Kết nối của bạn">Kết nối của bạn</h2><span id="server-summary" class="muted">Bắt đầu với server đầu tiên</span></div><div id="server-grid" class="server-grid"></div></div>
+          <div class="workflow"><div class="workflow-icon" data-icon="key"></div><div><strong data-i18n="Key của bạn, kết nối của bạn.">Key của bạn, kết nối của bạn.</strong><p data-i18n="Tự chọn tài khoản và cách đăng nhập cho từng kết nối. Chỉ chia sẻ public key khi cần.">Tự chọn tài khoản và cách đăng nhập cho từng kết nối. Chỉ chia sẻ public key khi cần.</p></div><button id="guide-key" class="text-button"><span data-i18n="Xem public key">Xem public key</span> <span>→</span></button></div>
+          <footer class="home-footer"><span><span class="tiny-dot"></span> <span data-i18n="Chạy trên máy của bạn">Chạy trên máy của bạn</span></span><span>OpenSSH powered <span class="footer-separator">·</span> Windows · macOS · Linux</span></footer>
+        </section>
+        <section id="host-view" class="host-view hidden"></section>
+        <section id="terminal-view" class="terminal-view hidden"><div id="terminal-toolbar" class="terminal-toolbar"></div><div id="terminal-panels" class="terminal-panels"></div></section>
+      </div>
+      <footer class="statusbar"><div><span class="tiny-dot"></span><span id="status-message">Workspace sẵn sàng</span><button id="show-transfers" class="text-button" aria-expanded="false" aria-controls="transfer-manager" data-i18n="Truyền file">Truyền file</button><button id="upload-error-details" class="text-button hidden" data-i18n="Chi tiết lỗi">Chi tiết lỗi</button></div><div><span id="session-count">0 phiên đang chạy</span><span class="footer-separator">│</span><span id="dimensions">UTF-8</span></div></footer>
+    </main>
+  </div>
+  <dialog id="host-dialog" class="modal">
+    <form id="host-form"><div class="modal-heading"><div><span class="eyebrow accent" data-i18n="CONNECTION">CONNECTION</span><h2 id="host-dialog-title">Thêm server</h2></div><button type="button" class="icon-button modal-close" aria-label="Đóng" data-i18n-aria-label="Đóng">×</button></div><p id="host-intro" class="modal-intro" data-i18n="Lưu kết nối trên máy này. Tự chọn tài khoản và phương thức đăng nhập cho kết nối.">Lưu kết nối trên máy này. Tự chọn tài khoản và phương thức đăng nhập cho kết nối.</p>
+      <div class="form-row"><label><span data-i18n="Tên server">Tên server</span><input name="name" required maxlength="120" placeholder="Ví dụ: Development" data-i18n-placeholder="Ví dụ: Development" autocomplete="off"></label><label><span data-i18n="Nhóm">Nhóm</span><small data-i18n="Dùng / để tạo nhóm lồng nhau, ví dụ Customer/Production.">Dùng / để tạo nhóm lồng nhau, ví dụ Customer/Production.</small><input name="group" maxlength="120" placeholder="Nhóm tuỳ chọn" data-i18n-placeholder="Nhóm tuỳ chọn" list="group-options" autocomplete="off"><datalist id="group-options"></datalist></label></div>
+      <div class="form-row hostname-row"><label><span data-i18n="Địa chỉ IP / hostname">Địa chỉ IP / hostname</span><input name="hostname" required placeholder="server.example.com" autocomplete="off" spellcheck="false"></label><label>Port<input name="port" type="number" min="1" max="65535" value="22" required></label></div>
+      <label><span data-i18n="Tài khoản SSH">Tài khoản SSH</span><input name="username" required placeholder="Tên tài khoản của bạn" data-i18n-placeholder="Tên tài khoản của bạn" autocomplete="off" spellcheck="false"></label>
+      <label><span data-i18n="Phương thức đăng nhập">Phương thức đăng nhập</span><select name="authMethod"><option value="key" data-i18n="SSH key">SSH key</option><option value="password" data-i18n="Mật khẩu">Mật khẩu</option><option value="agent" data-i18n="SSH agent">SSH agent</option></select></label>
+      <label><span data-i18n="SSH gateway / jump host">SSH gateway / jump host</span><select name="jumpHostID"></select><small data-i18n="Chọn một server đã lưu làm máy trung gian. Gateway dùng tài khoản và key/mật khẩu riêng của nó; hỗ trợ tối đa 8 gateway nối tiếp.">Chọn một server đã lưu làm máy trung gian. Gateway dùng tài khoản và key/mật khẩu riêng của nó; hỗ trợ tối đa 8 gateway nối tiếp.</small></label>
+      <label id="key-fields"><span data-i18n="Private key trên máy này">Private key trên máy này</span><div class="input-with-button"><input name="keyPath" required placeholder="~/.ssh/id_ed25519" autocomplete="off" spellcheck="false"><button type="button" id="browse-key" class="secondary-button" aria-label="Chọn private key trên máy này" data-i18n="Chọn file…" data-i18n-aria-label="Chọn private key trên máy này">Chọn file…</button></div><small data-i18n="File không có đuôi .pub. Passphrase được nhập trực tiếp khi kết nối.">File không có đuôi .pub. Passphrase được nhập trực tiếp khi kết nối.</small></label>
+      <p id="password-hint" class="modal-intro hidden" data-i18n="Khi kết nối, chọn “Nhớ mật khẩu” trong hộp đăng nhập để lần sau tự đăng nhập. Mật khẩu được giữ trong Keychain / Credential Manager / Secret Service của máy.">Khi kết nối, chọn “Nhớ mật khẩu” trong hộp đăng nhập để lần sau tự đăng nhập. Mật khẩu được giữ trong Keychain / Credential Manager / Secret Service của máy.</p>
+      <p id="agent-hint" class="modal-intro hidden" data-i18n="Dùng key đã nạp trong SSH agent của hệ điều hành. Hãy khởi động agent và nạp key trước khi kết nối.">Dùng key đã nạp trong SSH agent của hệ điều hành. Hãy khởi động agent và nạp key trước khi kết nối.</p>
+      <details class="ssh-options"><summary data-i18n="Thiết lập SSH nâng cao">Thiết lập SSH nâng cao</summary>
+        <label class="ssh-checkbox"><input name="ssh-compression" type="checkbox"><span data-i18n="Nén dữ liệu SSH">Nén dữ liệu SSH</span></label>
+        <label class="ssh-checkbox"><input name="ssh-forwardAgent" type="checkbox"><span data-i18n="Chuyển tiếp SSH agent">Chuyển tiếp SSH agent</span></label>
+        <p class="muted" data-i18n="Chỉ bật chuyển tiếp agent cho server tin cậy: server có thể dùng agent của bạn để xác thực tới máy khác trong phiên này.">Chỉ bật chuyển tiếp agent cho server tin cậy: server có thể dùng agent của bạn để xác thực tới máy khác trong phiên này.</p>
+        <div class="form-row"><label><span data-i18n="Keepalive (giây, 0 để tắt)">Keepalive (giây, 0 để tắt)</span><input name="ssh-aliveInterval" type="number" min="0" max="3600" value="30" required></label><label><span data-i18n="Số lần chờ phản hồi">Số lần chờ phản hồi</span><input name="ssh-aliveCountMax" type="number" min="1" max="10" value="3" required></label></div>
+        <label><span data-i18n="Lệnh khi mở terminal SSH">Lệnh khi mở terminal SSH</span><textarea name="ssh-command" rows="3" maxlength="16384" spellcheck="false"></textarea><small data-i18n="Để trống để mở shell mặc định. Nếu nhập lệnh, phiên kết thúc khi lệnh xong. Không chạy lệnh này cho SFTP hoặc gateway trung gian.">Để trống để mở shell mặc định. Nếu nhập lệnh, phiên kết thúc khi lệnh xong. Không chạy lệnh này cho SFTP hoặc gateway trung gian.</small></label>
+        <label><span data-i18n="Biến môi trường gửi tới server">Biến môi trường gửi tới server</span><textarea name="ssh-environment" rows="3" spellcheck="false" placeholder="NAME=value"></textarea><small data-i18n="Mỗi dòng NAME=value. Server cần cho phép AcceptEnv. Không dùng cú pháp mở rộng biến của máy này; lệnh và giá trị được lưu/xuất dạng văn bản, không nhập mật khẩu hay token.">Mỗi dòng NAME=value. Server cần cho phép AcceptEnv. Không dùng cú pháp mở rộng biến của máy này; lệnh và giá trị được lưu/xuất dạng văn bản, không nhập mật khẩu hay token.</small></label>
+      </details>
+      <details class="ssh-options"><summary data-i18n="SSH tunnel">SSH tunnel</summary>
+        <p class="muted" data-i18n="Local: cổng trên máy này tới đích từ server. Remote: cổng trên server tới đích từ máy này. SOCKS: proxy trên máy này, server kết nối tới đích.">Local: cổng trên máy này tới đích từ server. Remote: cổng trên server tới đích từ máy này. SOCKS: proxy trên máy này, server kết nối tới đích.</p>
+        <p class="muted" data-i18n="Tunnel mở cùng terminal SSH hoặc bằng nút Mở tunnel riêng; đóng khi ngắt phiên. Mặc định chỉ lắng nghe loopback. Địa chỉ khác có thể cho máy khác truy cập; remote còn phụ thuộc GatewayPorts trên server. SFTP không mở thêm tunnel.">Tunnel mở cùng terminal SSH hoặc bằng nút Mở tunnel riêng; đóng khi ngắt phiên. Mặc định chỉ lắng nghe loopback. Địa chỉ khác có thể cho máy khác truy cập; remote còn phụ thuộc GatewayPorts trên server. SFTP không mở thêm tunnel.</p>
+        <div id="ssh-forwards"></div><button id="add-forward" type="button" class="secondary-button" data-i18n="Thêm tunnel">Thêm tunnel</button>
+      </details>
+      <label><span data-i18n="Ghi chú">Ghi chú</span> <span class="muted" data-i18n="(tuỳ chọn)">(tuỳ chọn)</span><textarea name="note" maxlength="4000" rows="2" placeholder="Ghi chú cho kết nối này…" data-i18n-placeholder="Ghi chú cho kết nối này…"></textarea></label>
+      <div id="host-form-error" class="form-error" role="alert"></div><label id="quick-save-option" class="remember-password hidden"><input id="quick-save" type="checkbox"><span data-i18n="Lưu cấu hình server để dùng lại và cho phép nhớ mật khẩu">Lưu cấu hình server để dùng lại và cho phép nhớ mật khẩu</span></label><div class="modal-footer"><span class="privacy-note"><span class="button-icon" data-icon="lock"></span> <span data-i18n="Không đồng bộ cloud">Không đồng bộ cloud</span></span><button type="button" class="secondary-button modal-close" data-i18n="Huỷ">Huỷ</button><button id="host-submit" type="submit" class="primary-button" data-i18n="Lưu server">Lưu server</button></div>
+    </form>
+  </dialog>
+  <dialog id="utility-dialog" class="modal utility-modal" aria-labelledby="utility-dialog-title"></dialog>
+  <dialog id="update-dialog" class="modal utility-modal" aria-labelledby="update-title">
+    <div class="modal-heading"><h2 id="update-title" data-i18n="Cập nhật DATerm">Cập nhật DATerm</h2></div>
+    <p id="update-status" role="status"></p>
+    <progress id="update-progress" aria-labelledby="update-title" max="100"></progress>
+  </dialog>
+  <section id="transfer-manager" class="transfer-manager hidden" aria-labelledby="transfer-title">
+    <div class="modal-heading"><h2 id="transfer-title" data-i18n="Truyền file">Truyền file</h2><button id="close-transfers" class="secondary-button" data-i18n="Đóng">Đóng</button></div>
+    <p data-i18n="Lịch sử chỉ giữ trong lần mở app này. Dừng truyền có thể để lại file chưa hoàn chỉnh.">Lịch sử chỉ giữ trong lần mở app này. Dừng truyền có thể để lại file chưa hoàn chỉnh.</p>
+    <button id="clear-transfers" class="text-button" data-i18n="Xoá lịch sử đã kết thúc">Xoá lịch sử đã kết thúc</button>
+    <div id="transfer-list"></div>
+  </section>
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

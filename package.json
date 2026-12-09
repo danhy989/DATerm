@@ -1,0 +1,28 @@
+{
+  "name": "daterm",
+  "version": "0.5.11",
+  "private": true,
+  "license": "MIT",
+  "description": "DATerm — SSH workspace for Windows, macOS and Linux",
+  "scripts": {
+    "dev": "tauri dev --config scripts/tauri-dev.json",
+    "build": "tauri build",
+    "check": "node scripts/version.mjs --check && node scripts/verify-glib-patch.mjs && node --check src/app.js && node --check src/bridge.js && node --check src/i18n.js && node --test tests/*.test.mjs && node scripts/stage-frontend.mjs",
+    "test": "npm run check && cargo test --manifest-path src-tauri/Cargo.toml",
+    "vendor": "node scripts/vendor.mjs",
+    "licenses": "node scripts/licenses.mjs",
+    "audit:rust": "node scripts/audit-rust.mjs",
+    "export:source": "node scripts/export-source.mjs",
+    "version:patch": "node scripts/version.mjs patch",
+    "version:minor": "node scripts/version.mjs minor",
+    "version:major": "node scripts/version.mjs major"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/xterm": "6.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}
