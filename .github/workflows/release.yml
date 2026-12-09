@@ -1,0 +1,176 @@
+name: DATerm release
+
+# Builds, signs and publishes a release. It runs only for a tag named v<version>, and the tagged
+# commit must already be on the default branch. The signing key and the update-repository token
+# are secrets of the `release` environment: GitHub gives them only to jobs that name that
+# environment, only for v* tags, and only after a required reviewer approves the run. Nothing
+# here commits or pushes to the repository. See SECURITY.md ("Release pipeline") for the
+# settings that must exist on GitHub.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      ref: ${{ steps.version.outputs.ref }}
+      version: ${{ steps.version.outputs.version }}
+      matrix: ${{ steps.platforms.outputs.matrix }}
+      update_repo: ${{ steps.updater.outputs.repo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Require a release tag on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Releases are built only from v<version> tags."
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$GITHUB_SHA^{commit}")" ]; then
+            echo "::error::The checkout does not match the tagged commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
+            echo "::error::The tagged commit is not on $DEFAULT_BRANCH. Merge it first, then tag the merged commit."
+            exit 1
+          fi
+      - name: Select build platforms
+        id: platforms
+        env:
+          BUILD_ALL: 'true'
+        run: echo "matrix=$(node scripts/desktop-matrix.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Verify version
+        id: version
+        run: |
+          node scripts/version.mjs --check
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Select update repository
+        id: updater
+        if: vars.DATERM_UPDATE_PUBLIC_KEY != ''
+        env:
+          DATERM_UPDATE_REPO: ${{ vars.DATERM_UPDATE_REPO }}
+        run: |
+          repo=$(node --input-type=module -e 'import { updateRepository } from "./scripts/updater-release.mjs"; console.log(updateRepository(process.env.DATERM_UPDATE_REPO))')
+          curl --fail --silent --show-error --location --retry 2 --max-time 20 "https://github.com/$repo" > /dev/null
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+      - run: npm run export:source
+      - name: Scan source archive before upload
+        run: node scripts/scan-release.mjs dist source
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: source
+          path: |
+            dist/DATerm-${{ steps.version.outputs.version }}-source.tar.gz
+            dist/scan-source.json
+          if-no-files-found: error
+
+  # Builds and signs on every platform. The release environment makes the signing secrets
+  # available, so this job waits for approval. It uses no dependency or build caches: a
+  # signed build must not restore files written by other workflow runs.
+  desktop:
+    needs: prepare
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf openssh-client squashfs-tools
+      - run: npm ci
+      - run: npm run check
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build installers
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          DATERM_UPDATE_REPO: ${{ needs.prepare.outputs.update_repo }}
+          DATERM_UPDATE_PUBLIC_KEY: ${{ vars.DATERM_UPDATE_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.update_repo != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.update_repo != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          updater_config=()
+          if [ -n "$DATERM_UPDATE_REPO" ]; then
+            if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+              echo 'TAURI_SIGNING_PRIVATE_KEY is required for signed updates' >&2
+              exit 1
+            fi
+            node scripts/updater-release.mjs "$RUNNER_TEMP/daterm-updater.json"
+            updater_config=(--config "$RUNNER_TEMP/daterm-updater.json")
+          fi
+          npm run build -- --bundles ${{ matrix.bundles }} --ci "${updater_config[@]}"
+      - run: node scripts/test-askpass.mjs
+      - run: node scripts/collect-release.mjs
+        env:
+          DATERM_UPDATE_SIGNED: ${{ needs.prepare.outputs.update_repo != '' }}
+      - name: Scan installers and signed update packages before upload
+        env:
+          DATERM_UPDATE_SIGNED: ${{ needs.prepare.outputs.update_repo != '' }}
+        run: node scripts/scan-release.mjs release ${{ matrix.artifact }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+
+  # Publishes to this repository's Releases and, when configured, the update repository. This
+  # is the only job that can write repository contents or read the update-repository token.
+  release:
+    needs: [prepare, desktop]
+    environment: release
+    runs-on: ubuntu-22.04
+    concurrency:
+      group: release-${{ needs.prepare.outputs.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_REF: ${{ needs.prepare.outputs.ref }}
+          RELEASE_MATRIX: ${{ needs.prepare.outputs.matrix }}
+          DATERM_UPDATE_REPO: ${{ needs.prepare.outputs.update_repo }}
+          DATERM_UPDATE_PUBLIC_KEY: ${{ vars.DATERM_UPDATE_PUBLIC_KEY }}
+          DATERM_UPDATE_REPO_TOKEN: ${{ secrets.DATERM_UPDATE_REPO_TOKEN }}
+        run: node scripts/publish-release.mjs

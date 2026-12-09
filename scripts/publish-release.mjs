@@ -57,13 +57,18 @@ export async function publishRelease({ version, ref, directory = 'release', upda
   console.log(`Published ${tag} with ${files.length} assets and checksums.`);
 }
 
+// Releases are published only by a run for the matching v<version> tag, never from a branch.
+export function assertReleaseTag({ version, refType, refName }) {
+  if (!/^\d+\.\d+\.\d+$/.test(version || '') || refType !== 'tag' || refName !== `v${version}`) {
+    throw new Error('Releases are published only from the matching v<version> tag');
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const version = process.env.VERSION;
+  assertReleaseTag({ version, refType: process.env.GITHUB_REF_TYPE, refName: process.env.GITHUB_REF_NAME });
   const updatePublicKey = process.env.DATERM_UPDATE_PUBLIC_KEY;
   const updateRepo = process.env.DATERM_UPDATE_REPO ? updateRepository(process.env.DATERM_UPDATE_REPO) : undefined;
-  if (runGh(['repo', 'view', '--json', 'visibility', '--jq', '.visibility']).trim() !== 'PRIVATE') {
-    throw new Error('DATerm source repository must be private to publish');
-  }
   if (updateRepo && (updateRepo.toLowerCase() === process.env.GH_REPO?.toLowerCase() || !process.env.DATERM_UPDATE_REPO_TOKEN)) {
     throw new Error('Signed updates require a separate repository and DATERM_UPDATE_REPO_TOKEN');
   }

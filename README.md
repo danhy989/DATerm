@@ -95,21 +95,35 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 npm run build
 ```
 
-Build on each target OS; executables are not interchangeable. `.github/workflows/desktop.yml` builds each OS separately.
+Build on each target OS; executables are not interchangeable. `.github/workflows/desktop.yml` (continuous integration) and `.github/workflows/release.yml` (releases) build each OS separately.
 
-## Automatic releases
+## Releases
 
-Every push to `main` runs the desktop workflow. It preserves a version already increased above the latest `vX.Y.Z` tag; otherwise it increments the patch version, commits the synchronized manifests as `github-actions[bot]`, then builds that exact commit. There is no recursive run for the bot commit. To reduce Actions usage, automatic builds currently run only for these platforms:
+Two workflows build DATerm. Neither commits, bumps a version or pushes to `main`.
 
-- Windows x64: NSIS `.exe` installer.
-- macOS Apple Silicon (arm64): `.dmg` installer and `.app` in `.zip`.
-- Allowlisted source archive and SHA-256 checksums.
+- `.github/workflows/desktop.yml` is continuous integration for pushes to `main`, pull requests and manual runs. It builds, tests and scans the installers, has no access to signing secrets and publishes nothing. To reduce Actions usage it builds only Windows x64 and macOS Apple Silicon by default; enable **Build all platforms** in **Actions → DATerm desktop → Run workflow** to add macOS Intel and Linux x64.
+- `.github/workflows/release.yml` builds, signs and publishes a release. It runs only for a pushed tag named `v<version>` whose commit is already on the default branch, and it builds every supported platform:
+  - Windows x64: NSIS `.exe` installer.
+  - macOS Apple Silicon (arm64) and macOS Intel (x64): `.dmg` installer and `.app` in `.zip`.
+  - Linux x64: `.deb` and `.AppImage`.
+  - Allowlisted source archive and SHA-256 checksums.
 
-macOS Intel (`.dmg` / `.zip`) and Linux x64 (`.deb` / `.AppImage`) remain supported. Enable **Build all platforms** in **Actions → DATerm desktop → Run workflow** to include them for a manual run, or build locally on the target OS. This option is off by default, including for pushes, tags and pull requests.
+To publish a version:
 
-Use **Run workflow** on `main` to select `patch`, `minor` or `major` explicitly. For a local intentional version change use `npm run version:minor` (or `version:patch` / `version:major`) before committing. `npm run check` rejects inconsistent versions, and tag builds reject tags that differ from the app version. Publishing requires Actions write access to repository contents; branch protection must permit the version commit. Releases stay in draft until all selected build jobs and asset uploads succeed. Rerunning the release job resumes a draft and replaces same-name assets, avoiding duplicate-name upload failures. Already published releases are left unchanged; use the next version for a correction.
+1. On a branch run `npm run version:patch` (or `version:minor` / `version:major`), review the synchronized manifest changes and merge them through a pull request. `npm run check` rejects inconsistent versions.
+2. Tag the merged commit on the default branch and push the tag:
 
-The DATerm source repository is private. CI scans the source archive, packaged frontend, extracted installers and signed updates before uploading build artifacts. A finding or scan failure blocks the release. The publish job verifies the uploaded files against the successful scans before sending them to GitHub Releases.
+   ```sh
+   tag="v$(node -p "require('./package.json').version")"
+   git tag "$tag" && git push origin "$tag"
+   ```
+
+   The workflow rejects a tag that differs from `v` plus the app version and a commit that is not on the default branch.
+3. Approve the run for the `release` environment when GitHub asks. It asks before the build jobs, which receive the signing key, and again before the publish job, which receives the update-repository token and write access to releases.
+
+Releases stay in draft until every build job and asset upload succeeds. Rerunning the publish job resumes a draft and replaces same-name assets, avoiding duplicate-name upload failures. Already published releases are left unchanged; use the next version for a correction.
+
+CI scans the source archive, packaged frontend, extracted installers and signed updates before uploading build artifacts. A finding or scan failure blocks the release. The publish job verifies the uploaded files against the successful scans before sending them to GitHub Releases. The GitHub settings that protect the signing key (environment, tag and branch rules) are listed in [SECURITY.md](SECURITY.md#release-pipeline).
 
 The packages use ad-hoc macOS signing and have no Developer ID notarization or Windows Authenticode signature. Linux retains the upstream GTK dependency warnings described in `SECURITY.md`; the separate audit workflow continues to report them.
 
@@ -117,14 +131,14 @@ The packages use ad-hoc macOS signing and have no Developer ID notarization or W
 
 Choose **DATerm → Check for Updates…** or use the matching button at the bottom of the sidebar. DATerm checks for a newer version, downloads and verifies the signed package, installs it, and reopens automatically. Close running terminals and SSH sessions and let file transfers finish first. Depending on the install location and platform, the operating system may request permission to install.
 
-In-app updates use the macOS application archive, Windows NSIS installer, or matching Linux AppImage or Debian package. Install macOS DATerm into Applications before updating. Use **Build all platforms** when releasing an update for macOS Intel or Linux.
+In-app updates use the macOS application archive, Windows NSIS installer, or matching Linux AppImage or Debian package. Install macOS DATerm into Applications before updating. Release builds also cover macOS Intel and Linux, so every supported platform receives the update.
 
 To enable signed updates in GitHub Actions:
 
 1. Generate a Tauri updater key outside the checkout with `npm exec -- tauri signer generate --write-keys "$HOME/.tauri/daterm.key"`. Back up the private key and reuse it for future releases.
-2. Set the Actions variable `DATERM_UPDATE_PUBLIC_KEY` to the contents of `daterm.key.pub`. Set the Actions secret `TAURI_SIGNING_PRIVATE_KEY` to the contents of `daterm.key`, and set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if you chose a password.
-3. Initialize a separate public GitHub repository with a default branch. Set `DATERM_UPDATE_REPO` to its `owner/name` and `DATERM_UPDATE_REPO_TOKEN` to a token with Contents write access scoped to that repository. The workflow publishes only signed update packages and their metadata there. The source archive stays in the private DATerm repository.
-4. Run the desktop release workflow and install the first build with updates enabled manually. That build can install subsequent compatible releases using the in-app button.
+2. Create a GitHub environment named `release` (**Settings → Environments**), add required reviewers, and limit its deployments to the tag rule `v*`. Add the secrets `TAURI_SIGNING_PRIVATE_KEY` (the contents of `daterm.key`), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (if you chose a password) and `DATERM_UPDATE_REPO_TOKEN` to that environment, not to the repository.
+3. Initialize a separate public GitHub repository with a default branch for the update feed. Set the repository Actions variables `DATERM_UPDATE_REPO` to its `owner/name` and `DATERM_UPDATE_PUBLIC_KEY` to the contents of `daterm.key.pub`. Make `DATERM_UPDATE_REPO_TOKEN` a fine-grained token with Contents write access to that one repository and an expiry date. The workflow publishes only signed update packages and their metadata there; installers, the source archive and checksums stay in the DATerm repository's release.
+4. Push a release tag as described above and approve it. Install the first build with updates enabled manually. That build can install subsequent compatible releases using the in-app button.
 
 On macOS, `bash build.sh --bundles app --ci` uses Command Line Tools and ad-hoc signs the `.app`. `bash test.sh` runs JavaScript/Rust checks. Scripts use the optional isolated toolchain in `.build/` if present, otherwise Rust in PATH. No shell profile or system Xcode selection is changed. `DATERM_DEVELOPER_DIR` overrides the developer-tools directory.
 
@@ -138,7 +152,7 @@ npm run licenses
 npm run export:source
 ```
 
-`dist/DATerm-<version>-source.tar.gz` contains allowlisted app source, notices, tests and the standalone CI workflow. It excludes Git history, parent projects, local hosts, SSH files, toolchains, caches and binaries. DATerm's workflow keeps this archive in the private source repository.
+`dist/DATerm-<version>-source.tar.gz` contains allowlisted app source, notices, tests and the CI, release and security workflows. It excludes Git history, parent projects, local hosts, SSH files, toolchains, caches and binaries. The release workflow attaches this archive and its SHA-256 checksum to the GitHub Release.
 
 See [OPEN_SOURCE_REVIEW.md](OPEN_SOURCE_REVIEW.md) for review scope and unresolved warnings. macOS Apple Silicon has been built/run locally. Windows/Linux installers are built and tested on their respective GitHub runners; they are not run on the local Mac. Local binaries are not Developer ID/notarized or Authenticode releases.
 

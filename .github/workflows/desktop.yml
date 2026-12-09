@@ -1,49 +1,34 @@
 name: DATerm desktop
 
+# Continuous integration only. It runs with a read-only token and no secrets, and it never
+# commits, pushes or publishes. Signed releases are built by release.yml from v* tags.
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: Version increment (auto preserves a manually increased version)
-        type: choice
-        default: auto
-        options: [auto, patch, minor, major]
       build_all:
         description: Build all platforms (also macOS Intel and Linux x64)
         type: boolean
         default: false
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   prepare:
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write
     outputs:
-      ref: ${{ steps.version.outputs.ref }}
-      version: ${{ steps.version.outputs.version }}
-      publish: ${{ steps.version.outputs.publish }}
       matrix: ${{ steps.platforms.outputs.matrix }}
-      update_repo: ${{ steps.updater.outputs.repo }}
     steps:
-      - name: Require a private source repository
-        if: ${{ !github.event.repository.private }}
-        run: |
-          echo "::error::DATerm source repository must be private."
-          exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - name: Select build platforms
@@ -51,53 +36,9 @@ jobs:
         env:
           BUILD_ALL: ${{ inputs.build_all && 'true' || 'false' }}
         run: echo "matrix=$(node scripts/desktop-matrix.mjs)" >> "$GITHUB_OUTPUT"
-      - name: Prepare version
-        id: version
-        shell: bash
-        env:
-          BUMP: ${{ inputs.bump || 'auto' }}
-        run: |
-          publish=false
-          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            if [ "$BUMP" = auto ]; then
-              node scripts/version.mjs --auto
-            else
-              node scripts/version.mjs "$BUMP"
-            fi
-            if ! git diff --quiet; then
-              git config user.name 'github-actions[bot]'
-              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-              git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json DEPENDENCIES.json
-              git commit -m "chore: release v$(node -p 'require("./package.json").version')"
-              git push origin HEAD:main
-            fi
-            publish=true
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            publish=true
-          fi
-          node scripts/version.mjs --check
-          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
-      - name: Select update repository
-        id: updater
-        if: steps.version.outputs.publish == 'true' && vars.DATERM_UPDATE_PUBLIC_KEY != ''
-        env:
-          DATERM_UPDATE_REPO: ${{ vars.DATERM_UPDATE_REPO }}
-        run: |
-          repo=$(node --input-type=module -e 'import { updateRepository } from "./scripts/updater-release.mjs"; console.log(updateRepository(process.env.DATERM_UPDATE_REPO))')
-          curl --fail --silent --show-error --location --retry 2 --max-time 20 "https://github.com/$repo" > /dev/null
-          echo "repo=$repo" >> "$GITHUB_OUTPUT"
       - run: npm run export:source
-      - name: Scan source archive before upload
+      - name: Scan source archive
         run: node scripts/scan-release.mjs dist source
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source
-          path: |
-            dist/DATerm-${{ steps.version.outputs.version }}-source.tar.gz
-            dist/scan-source.json
-          if-no-files-found: error
 
   desktop:
     needs: prepare
@@ -106,16 +47,17 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           shared-key: ${{ matrix.artifact }}
@@ -131,64 +73,14 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: '-'
           APPIMAGE_EXTRACT_AND_RUN: '1'
-          DATERM_UPDATE_REPO: ${{ needs.prepare.outputs.update_repo }}
-          DATERM_UPDATE_PUBLIC_KEY: ${{ vars.DATERM_UPDATE_PUBLIC_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.update_repo != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.update_repo != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
-        run: |
-          updater_config=()
-          if [ -n "$DATERM_UPDATE_REPO" ]; then
-            if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-              echo 'TAURI_SIGNING_PRIVATE_KEY is required for signed updates' >&2
-              exit 1
-            fi
-            node scripts/updater-release.mjs "$RUNNER_TEMP/daterm-updater.json"
-            updater_config=(--config "$RUNNER_TEMP/daterm-updater.json")
-          fi
-          npm run build -- --bundles ${{ matrix.bundles }} --ci "${updater_config[@]}"
+        run: npm run build -- --bundles ${{ matrix.bundles }} --ci
       - run: node scripts/test-askpass.mjs
       - run: node scripts/collect-release.mjs
-        env:
-          DATERM_UPDATE_SIGNED: ${{ needs.prepare.outputs.update_repo != '' }}
-      - name: Scan installers and signed update packages before upload
-        env:
-          DATERM_UPDATE_SIGNED: ${{ needs.prepare.outputs.update_repo != '' }}
+      - name: Scan installers before upload
         run: node scripts/scan-release.mjs release ${{ matrix.artifact }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.artifact }}
           path: release/*
           if-no-files-found: error
-
-  release:
-    needs: [prepare, desktop]
-    if: needs.prepare.outputs.publish == 'true'
-    runs-on: ubuntu-22.04
-    concurrency:
-      group: release-${{ needs.prepare.outputs.version }}
-      cancel-in-progress: false
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.ref }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/download-artifact@v4
-        with:
-          path: release
-          merge-multiple: true
-      - name: Publish complete release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          RELEASE_REF: ${{ needs.prepare.outputs.ref }}
-          RELEASE_MATRIX: ${{ needs.prepare.outputs.matrix }}
-          DATERM_UPDATE_REPO: ${{ needs.prepare.outputs.update_repo }}
-          DATERM_UPDATE_PUBLIC_KEY: ${{ vars.DATERM_UPDATE_PUBLIC_KEY }}
-          DATERM_UPDATE_REPO_TOKEN: ${{ secrets.DATERM_UPDATE_REPO_TOKEN }}
-        run: node scripts/publish-release.mjs
+          retention-days: 7

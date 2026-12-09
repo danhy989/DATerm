@@ -27,11 +27,32 @@ DATerm is an early-stage local terminal application. It runs processes with the 
 
 Tauri builds embed the frontend files listed in `scripts/stage-frontend.mjs` and bundle the notices and dependency archives listed in `src-tauri/tauri.conf.json`. Update the lists when adding a frontend asset or refreshing the licensed source archives.
 
-Before upload, the desktop workflow checks the staged frontend, extracts the source archive and each installer, and scans the contents and readable application binary strings with checksum-pinned Gitleaks. It also checks for credential filenames, saved connection profiles and common internal endpoint formats. Checks log the artifact and detection category. Publish requires matching SHA-256 results for every expected artifact and private visibility on the source repository. The optional public update repository receives signed packages and update metadata only.
+Before upload, the desktop and release workflows check the staged frontend, extract the source archive and each installer, and scan the contents and readable application binary strings with checksum-pinned Gitleaks. They also check for credential filenames, saved connection profiles and common internal endpoint formats. Checks log the artifact and detection category. Publish requires matching SHA-256 results for every expected artifact and a run for the matching `v<version>` tag. The optional public update repository receives signed packages and update metadata only.
+
+## Release pipeline
+
+The signing key and the update-repository token are the valuable secrets, so `.github/workflows/release.yml` is the only workflow that can read them. The workflows enforce what they can; the GitHub settings below enforce the rest and must exist before the first release.
+
+What the repository files enforce:
+
+- `release.yml` runs only for pushed `v*` tags. The prepare job rejects a run that is not for a tag, a tag that differs from `v` plus the app version, and a commit that is not already on the default branch. `scripts/publish-release.mjs` repeats the tag check before uploading anything.
+- `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and `DATERM_UPDATE_REPO_TOKEN` are secrets of the `release` environment. Only the build and publish jobs name that environment, so GitHub holds them for the environment's required reviewers (setting 1 below). `desktop.yml` (pushes, pull requests, manual runs) and `security.yml` read no secrets, and pull requests from forks receive none.
+- Nothing commits, bumps a version or pushes to the repository. Jobs have read-only contents access; only the publish job can write releases. Checkouts do not keep the workflow token in the Git configuration.
+- Every third-party action is pinned to a full commit SHA with its version in a trailing comment. To update a pin, look up the commit of the new release tag, review the change, and change the SHA and the comment together. Signed builds restore no dependency or build caches written by other runs, and the workflows avoid `pull_request_target` and `workflow_run`.
+- `tests/workflows.test.mjs` checks these rules and runs in `npm run check`.
+
+GitHub settings the maintainers must configure (repository files cannot set them):
+
+1. **Environment `release`** (Settings → Environments): add required reviewers, limit deployments to the tag rule `v*`, and store the three secrets here as environment secrets with no repository-level copies. Enable "Prevent self-review" when more than one maintainer can approve. Keep `DATERM_UPDATE_PUBLIC_KEY` and `DATERM_UPDATE_REPO` as repository variables: the prepare job runs before approval and reads them.
+2. **Tag ruleset** (Settings → Rules): for tags matching `v*`, restrict creation, update and deletion to maintainers and block force pushes. Anyone who can push a tag can start a release run, so this ruleset and the reviewers on `release` are the real gates.
+3. **Default-branch ruleset**: require pull requests, a review and the checks of the `DATerm desktop` and `Security review` workflows before merging; block force pushes and deletion. Release tags must point at commits merged this way.
+4. **Actions policy** (Settings → Actions → General): require approval for workflow runs from all outside collaborators, set the default workflow token to read-only, and do not let Actions create or approve pull requests.
+5. **Update-feed token and signing key**: use a fine-grained personal access token with Contents write access to the update repository only and an expiry date, and rotate it when the maintainers change. Keep an offline backup of the updater signing key. Installed apps trust the public key built into them, so a leaked signing key cannot be replaced by an update alone: users would have to install a build carrying a new key manually.
+6. **Code security** (Settings → Code security): enable private vulnerability reporting, secret scanning with push protection, Dependabot alerts and the dependency graph.
 
 ## Reporting
 
-Use the repository's private vulnerability-reporting channel when available. If it has not been enabled, open an issue requesting a private contact method **without exploit details or secrets**. Maintainers should enable private vulnerability reporting before a public release.
+Use the repository's private vulnerability-reporting channel (**Security → Report a vulnerability**). If it is not available, open an issue requesting a private contact method **without exploit details or secrets**.
 
 Never attach private SSH keys, passwords, real host configuration or full terminal transcripts to public issues. Use reserved examples such as `server.example.com`, `192.0.2.10` and `demo`.
 

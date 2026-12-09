@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { publishRelease } from '../scripts/publish-release.mjs';
+import { assertReleaseTag, publishRelease } from '../scripts/publish-release.mjs';
 import { updaterConfig } from '../scripts/updater-release.mjs';
 import { scanFiles, scanManifestName, sha256, verifyReleaseScans } from '../scripts/release-scan-manifest.mjs';
 import { frontendFiles, stageFrontend } from '../scripts/stage-frontend.mjs';
@@ -25,6 +25,19 @@ test('desktop builds default to Apple Silicon and Windows; the manual option ret
     { os: 'macos-15-intel', artifact: 'macOS-x64', bundles: 'app,dmg' },
     { os: 'ubuntu-22.04', artifact: 'Linux-x64', bundles: 'deb,appimage' },
   ] });
+});
+
+test('releases are published only from the matching version tag', () => {
+  assert.doesNotThrow(() => assertReleaseTag({ version: '1.2.3', refType: 'tag', refName: 'v1.2.3' }));
+  for (const context of [
+    { version: '1.2.3', refType: 'branch', refName: 'main' },
+    { version: '1.2.3', refType: 'branch', refName: 'v1.2.3' },
+    { version: '1.2.3', refType: 'tag', refName: 'v1.2.4' },
+    { version: '1.2.3', refType: 'tag', refName: '1.2.3' },
+    { version: undefined, refType: 'tag', refName: 'vundefined' },
+    { version: '1.2.3' },
+    {},
+  ]) assert.throws(() => assertReleaseTag(context), /matching v<version> tag/);
 });
 
 async function fixture(t, initialState = 'missing') {
