@@ -1,5 +1,5 @@
 {
-  "cargoLockSha256": "b246d894d75a39ba9f5a88995c3f803bc57bf8570e2022a2f8ad3baa07011a2e",
+  "cargoLockSha256": "d6893b79797349827afc04fe4917924609cf4a7b02e090a958ed2dc33e290061",
   "npmLockSha256": "6dadad24bb0ded43313cea5e1dae8e45b963e11990f72a29cefa146b3070cf08",
   "packages": [
     {
@@ -355,7 +355,7 @@
     {
       "ecosystem": "cargo",
       "name": "cookie",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/SergioBenitez/cookie-rs"
     },
@@ -1908,7 +1908,7 @@
     {
       "ecosystem": "cargo",
       "name": "pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/taiki-e/pin-project-lite"
     },
@@ -2294,7 +2294,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde"
     },
@@ -2308,14 +2308,14 @@
     {
       "ecosystem": "cargo",
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde"
     },
     {
       "ecosystem": "cargo",
       "name": "serde_json",
-      "version": "1.0.154",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/json"
     },
@@ -2364,7 +2364,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/serde"
     },
