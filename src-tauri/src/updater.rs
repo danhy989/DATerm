@@ -46,7 +46,7 @@ pub async fn check_and_update(
         .map_err(|_| "DATerm đang kiểm tra hoặc cài đặt bản cập nhật.")?;
     #[cfg(target_os = "linux")]
     {
-        use tauri::utils::platform::{bundle_type, BundleType};
+        use tauri::utils::{config::BundleType, platform::bundle_type};
         match bundle_type() {
             Some(BundleType::Deb) => {}
             Some(BundleType::AppImage) if app.env().appimage.is_some() => {}
