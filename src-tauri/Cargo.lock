@@ -619,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "daterm"
-version = "0.5.12"
+version = "0.5.13"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",

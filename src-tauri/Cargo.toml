@@ -1,6 +1,6 @@
 [package]
 name = "daterm"
-version = "0.5.12"
+version = "0.5.13"
 description = "DATerm cross-platform SSH workspace"
 license = "MIT"
 edition = "2021"
