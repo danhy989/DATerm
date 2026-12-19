@@ -8,10 +8,16 @@ use std::{
 pub struct Connection {
     pub host: Host,
     pub directory: tempfile::TempDir,
+    /// Private SFTP channel used where OpenSSH cannot multiplex (Windows).
+    pub remote: Option<crate::sftp::Remote>,
 }
 impl Connection {
     pub fn socket(&self) -> PathBuf {
         self.directory.path().join("m")
+    }
+    /// True once the file pane may talk to the server. A channel logs in lazily on first use.
+    pub fn ready(&self) -> bool {
+        self.remote.is_some() || self.socket().exists()
     }
 }
 pub struct Spec {
@@ -128,6 +134,7 @@ pub fn share(spec: &mut Spec, host: &Host) -> AppResult<()> {
             .prefix("dt-")
             .tempdir()
             .map_err(|e| e.to_string())?,
+        remote: None,
     });
     if connection.socket().as_os_str().len() >= 100 {
         return Err("Đường dẫn thư mục tạm quá dài để mở SFTP cùng phiên SSH.".into());
@@ -146,8 +153,44 @@ pub fn share(spec: &mut Spec, host: &Host) -> AppResult<()> {
     spec.connection = Some(connection);
     Ok(())
 }
-#[cfg(not(unix))]
-pub fn share(_spec: &mut Spec, _host: &Host) -> AppResult<()> {
+/// `ssh -s sftp` over stdio, for the persistent channel of a tab on platforms without multiplexing.
+#[cfg(windows)]
+pub fn sftp_channel(host: &Host) -> AppResult<Spec> {
+    host.validate()?;
+    let mut args = options(host)?;
+    args.extend([
+        "-o".into(),
+        "ForwardAgent=no".into(),
+        "-o".into(),
+        "ClearAllForwardings=yes".into(),
+        "-p".into(),
+        host.port.to_string(),
+        "-T".into(),
+        "-s".into(),
+        "--".into(),
+        host.endpoint(),
+        "sftp".into(),
+    ]);
+    Ok(Spec {
+        executable: executable("ssh")?,
+        args,
+        batch: None,
+        connection: None,
+        authentication: None,
+        gateway: None,
+    })
+}
+/// Windows: the tab owns a second, lazily authenticated connection instead of a master socket.
+#[cfg(windows)]
+pub fn share_channel(spec: &mut Spec, host: &Host, channel: Spec) -> AppResult<()> {
+    spec.connection = Some(Arc::new(Connection {
+        host: host.clone(),
+        directory: tempfile::Builder::new()
+            .prefix("dt-")
+            .tempdir()
+            .map_err(|e| e.to_string())?,
+        remote: Some(crate::sftp::Remote::new(channel)),
+    }));
     Ok(())
 }
 

@@ -19,6 +19,8 @@ mod copy;
 pub use copy::{CopyRequest, TransferControl};
 mod properties;
 pub use properties::{chmod, properties, Properties};
+mod remote;
+pub use remote::Remote;
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +152,10 @@ fn with_controlled_client<T>(
     operation: impl FnOnce(&mut Client<std::process::ChildStdout, std::process::ChildStdin>) -> AppResult<T>,
 ) -> AppResult<T> {
     if let Some(control) = control { control.check()?; }
+    // Windows has no OpenSSH multiplexing: use the tab's persistent private channel.
+    if let Some(remote) = &connection.remote {
+        return remote.run(control, operation);
+    }
     let host = &connection.host;
     let mut spec = Spec {
         executable: command::executable("ssh")?,
@@ -238,16 +244,23 @@ struct Client<R, W> {
 }
 impl<R: Read, W: Write> Client<R, W> {
     fn new(reader: R, writer: W) -> AppResult<Self> {
-        let mut client = Self {
+        let mut client = Self::unconnected(reader, writer);
+        client.handshake()?;
+        Ok(client)
+    }
+    fn unconnected(reader: R, writer: W) -> Self {
+        Self {
             reader,
             writer,
             id: 0,
             activity: None,
             posix_rename: false,
             lsetstat: false,
-        };
-        client.write(&[1, 0, 0, 0, 3])?; // SSH_FXP_INIT, version 3.
-        let packet = client.read()?;
+        }
+    }
+    fn handshake(&mut self) -> AppResult<()> {
+        self.write(&[1, 0, 0, 0, 3])?; // SSH_FXP_INIT, version 3.
+        let packet = self.read()?;
         let mut cursor = Cursor(&packet);
         if cursor.byte()? != 2 || cursor.u32()? != 3 {
             return Err("Server không hỗ trợ SFTP phiên bản 3.".into());
@@ -255,10 +268,10 @@ impl<R: Read, W: Write> Client<R, W> {
         while !cursor.0.is_empty() {
             let name = cursor.string()?;
             let version = cursor.string()?;
-            client.posix_rename |= name == b"posix-rename@openssh.com" && version == b"1";
-            client.lsetstat |= name == b"lsetstat@openssh.com" && version == b"1";
+            self.posix_rename |= name == b"posix-rename@openssh.com" && version == b"1";
+            self.lsetstat |= name == b"lsetstat@openssh.com" && version == b"1";
         }
-        Ok(client)
+        Ok(())
     }
     fn write(&mut self, packet: &[u8]) -> AppResult<()> {
         self.writer
@@ -806,6 +819,7 @@ mod tests {
                 ..host.clone()
             },
             directory: tempfile::tempdir().unwrap(),
+            remote: None,
         });
         let original = manager.connection(&id).unwrap();
         std::os::unix::fs::symlink(original.socket(), connection.socket()).unwrap();

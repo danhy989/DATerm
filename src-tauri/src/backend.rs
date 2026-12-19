@@ -131,7 +131,7 @@ fn handle(app: &AppHandle, backend: &Backend, action: &str, payload: &Value) -> 
                 return Err(error.clone());
             }
             Ok(
-                json!({"hosts":store.hosts,"home":dirs::home_dir(),"version":app.package_info().version.to_string(),"platform":std::env::consts::OS,"sftpBrowser":cfg!(unix)}),
+                json!({"hosts":store.hosts,"home":dirs::home_dir(),"version":app.package_info().version.to_string(),"platform":std::env::consts::OS,"sftpBrowser":true}),
             )
         }
         "setLanguage" => {
@@ -391,7 +391,7 @@ fn handle(app: &AppHandle, backend: &Backend, action: &str, payload: &Value) -> 
         }
         "sftpList" => {
             let connection = backend.terminals.connection(text(payload, "id"))?;
-            if !connection.socket().exists() {
+            if !connection.ready() {
                 return Ok(json!({"waiting":true}));
             }
             let listing = crate::sftp::list(connection, text(payload, "path"))?;
@@ -513,11 +513,11 @@ pub async fn start_session(
         let sink: crate::terminal::EventSink = Arc::new(move |event| {
             let _ = on_event.send(event);
         });
-        let authenticate = |spec: &mut command::Spec, host: &Host| -> AppResult<()> {
+        let authenticate = |spec: &mut command::Spec, host: &Host, force: bool| -> AppResult<()> {
             let route = backend.route(host)?;
             for hop in &route { hop.check_authentication()?; }
             command::via(spec, &route)?;
-            if route.len() > 1 || host.auth_method == crate::model::AuthMethod::Password || kind == "upload" || kind == "download" || kind == "tunnel" {
+            if force || route.len() > 1 || host.auth_method == crate::model::AuthMethod::Password || kind == "upload" || kind == "download" || kind == "tunnel" {
                 let mut persistent: std::collections::HashSet<_> = backend.store.lock().unwrap().hosts.iter().map(|host| host.id.clone()).collect();
                 if payload.get("temporaryHost").is_some() { persistent.remove(&host.id); }
                 spec.authentication = Some(crate::auth::Askpass::for_route_with_policy(
@@ -537,9 +537,18 @@ pub async fn start_session(
                 host.check_authentication()?;
                 let mut spec = if kind == "tunnel" { command::tunnel(&host)? } else { command::remote(&host, kind == "sftp")? };
                 if kind == "connect" {
+                    #[cfg(windows)]
+                    {
+                        // No ControlMaster on Windows: the file pane gets its own channel,
+                        // authenticated through the askpass dialog of this tab.
+                        let mut channel = command::sftp_channel(&host)?;
+                        authenticate(&mut channel, &host, true)?;
+                        command::share_channel(&mut spec, &host, channel)?;
+                    }
+                    #[cfg(not(windows))]
                     command::share(&mut spec, &host)?;
                 }
-                authenticate(&mut spec, &host)?;
+                authenticate(&mut spec, &host, false)?;
                 spec
             }
             "upload" | "download" => {
@@ -650,7 +659,7 @@ pub async fn start_session(
                 if let Some(connection) = connection {
                     command::reuse(&mut spec, connection);
                 } else {
-                    authenticate(&mut spec, &host)?;
+                    authenticate(&mut spec, &host, false)?;
                 }
                 spec
             }

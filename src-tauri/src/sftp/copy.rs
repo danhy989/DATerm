@@ -39,6 +39,9 @@ impl TransferControl {
         }
         self.check()
     }
+    pub(super) fn detach(&self) {
+        *self.process.lock().unwrap() = None;
+    }
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         if let Some(child) = self.process.lock().unwrap().as_ref() {
