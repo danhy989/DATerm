@@ -812,5 +812,22 @@
   "Điền tham số hợp lệ để xem lệnh.": "Điền tham số hợp lệ để xem lệnh.",
   "Lệnh có tham số dùng cú pháp shell POSIX.": "Lệnh có tham số dùng cú pháp shell POSIX.",
   "Dùng tham số": "Dùng tham số",
-  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}."
+  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.",
+  "Đang dùng sudo": "Đang dùng sudo",
+  "Tắt quyền sudo": "Tắt quyền sudo",
+  "Duyệt bằng sudo (root)": "Duyệt bằng sudo (root)",
+  "SFTP đang bận. Hãy chờ thao tác hiện tại hoàn tất.": "SFTP đang bận. Hãy chờ thao tác hiện tại hoàn tất.",
+  "Đã tắt quyền sudo.": "Đã tắt quyền sudo.",
+  "Duyệt file bằng quyền root": "Duyệt file bằng quyền root",
+  "Khung SFTP sẽ chạy sudo trên server để đọc và sửa file của root. Nhập mật khẩu sudo của tài khoản đang đăng nhập. Mật khẩu chỉ dùng cho phiên này và không được lưu.": "Khung SFTP sẽ chạy sudo trên server để đọc và sửa file của root. Nhập mật khẩu sudo của tài khoản đang đăng nhập. Mật khẩu chỉ dùng cho phiên này và không được lưu.",
+  "Mật khẩu sudo": "Mật khẩu sudo",
+  "Bật sudo": "Bật sudo",
+  "Đang bật quyền sudo…": "Đang bật quyền sudo…",
+  "Đã bật quyền sudo cho khung SFTP.": "Đã bật quyền sudo cho khung SFTP.",
+  "Chế độ sudo hiện chỉ hỗ trợ trên Windows.": "Chế độ sudo hiện chỉ hỗ trợ trên Windows.",
+  "Mật khẩu sudo không hợp lệ.": "Mật khẩu sudo không hợp lệ.",
+  "Không tìm thấy sftp-server trên server nên không thể dùng sudo.": "Không tìm thấy sftp-server trên server nên không thể dùng sudo.",
+  "Tài khoản này không có quyền chạy sudo trên server.": "Tài khoản này không có quyền chạy sudo trên server.",
+  "Server yêu cầu terminal để chạy sudo (requiretty) nên không thể dùng chế độ sudo.": "Server yêu cầu terminal để chạy sudo (requiretty) nên không thể dùng chế độ sudo.",
+  "Mật khẩu sudo không đúng, hoặc sudo không hỏi mật khẩu trên tài khoản này.": "Mật khẩu sudo không đúng, hoặc sudo không hỏi mật khẩu trên tài khoản này."
 }

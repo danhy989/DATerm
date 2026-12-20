@@ -399,6 +399,23 @@ fn handle(app: &AppHandle, backend: &Backend, action: &str, payload: &Value) -> 
             value["waiting"] = false.into();
             Ok(value)
         }
+        "sftpSudo" => {
+            let connection = backend.terminals.connection(text(payload, "id"))?;
+            let remote = connection
+                .remote
+                .as_ref()
+                .ok_or("Chế độ sudo hiện chỉ hỗ trợ trên Windows.")?;
+            if payload["enable"].as_bool() == Some(true) {
+                let password = payload["password"]
+                    .as_str()
+                    .filter(|value| !value.is_empty() && !value.contains(['\r', '\n', '\0']))
+                    .ok_or("Mật khẩu sudo không hợp lệ.")?;
+                remote.enable_sudo(password)?;
+            } else {
+                remote.disable_sudo();
+            }
+            Ok(json!(true))
+        }
         "sftpCreate" => {
             let connection = backend.terminals.connection(text(payload, "id"))?;
             let directory = match text(payload, "kind") {

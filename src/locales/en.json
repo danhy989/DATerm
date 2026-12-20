@@ -812,5 +812,22 @@
   "Điền tham số hợp lệ để xem lệnh.": "Enter valid parameters to preview the command.",
   "Lệnh có tham số dùng cú pháp shell POSIX.": "Parameterized commands use POSIX shell syntax.",
   "Dùng tham số": "Use parameters",
-  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "Use {{ten}} as a standalone argument in a POSIX shell command, for example: grep -F -e {{mau}} -- {{tep}}."
+  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "Use {{ten}} as a standalone argument in a POSIX shell command, for example: grep -F -e {{mau}} -- {{tep}}.",
+  "Đang dùng sudo": "Using sudo",
+  "Tắt quyền sudo": "Turn off sudo",
+  "Duyệt bằng sudo (root)": "Browse with sudo (root)",
+  "SFTP đang bận. Hãy chờ thao tác hiện tại hoàn tất.": "SFTP is busy. Wait for the current operation to finish.",
+  "Đã tắt quyền sudo.": "sudo turned off.",
+  "Duyệt file bằng quyền root": "Browse files as root",
+  "Khung SFTP sẽ chạy sudo trên server để đọc và sửa file của root. Nhập mật khẩu sudo của tài khoản đang đăng nhập. Mật khẩu chỉ dùng cho phiên này và không được lưu.": "The SFTP pane will run sudo on the server to read and edit root files. Enter the sudo password of the signed-in account. The password is used only for this session and is not saved.",
+  "Mật khẩu sudo": "sudo password",
+  "Bật sudo": "Turn on sudo",
+  "Đang bật quyền sudo…": "Turning on sudo…",
+  "Đã bật quyền sudo cho khung SFTP.": "sudo is on for the SFTP pane.",
+  "Chế độ sudo hiện chỉ hỗ trợ trên Windows.": "sudo mode is currently supported only on Windows.",
+  "Mật khẩu sudo không hợp lệ.": "The sudo password is not valid.",
+  "Không tìm thấy sftp-server trên server nên không thể dùng sudo.": "sftp-server was not found on the server, so sudo cannot be used.",
+  "Tài khoản này không có quyền chạy sudo trên server.": "This account is not allowed to run sudo on the server.",
+  "Server yêu cầu terminal để chạy sudo (requiretty) nên không thể dùng chế độ sudo.": "The server requires a terminal for sudo (requiretty), so sudo mode cannot be used.",
+  "Mật khẩu sudo không đúng, hoặc sudo không hỏi mật khẩu trên tài khoản này.": "The sudo password is wrong, or sudo does not ask for a password for this account."
 }

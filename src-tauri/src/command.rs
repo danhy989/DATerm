@@ -166,11 +166,10 @@ pub fn sftp_channel(host: &Host) -> AppResult<Spec> {
         "-p".into(),
         host.port.to_string(),
         "-T".into(),
-        "-s".into(),
         "--".into(),
         host.endpoint(),
-        "sftp".into(),
     ]);
+    // The channel appends `-s` + `sftp` (or the sudo command) when it starts the process.
     Ok(Spec {
         executable: executable("ssh")?,
         args,

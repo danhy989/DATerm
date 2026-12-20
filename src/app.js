@@ -837,6 +837,7 @@ function renderFileBrowser(session) {
   browser.selection.reconcile(browser.path,visible);
   const heading = node('div', 'sftp-heading');
   heading.append(icon('folder'), node('strong', '', 'SFTP'), node('span', 'sftp-count', navigation.filter ? t('{v0}/{v1} mục', {v0:visible.length,v1:browser.entries.length}) : t("{v0} mục", { v0:visible.length })));
+  if (browser.sudo) heading.append(node('span', 'sftp-count', t('Đang dùng sudo')));
   const options = node('div', 'sftp-options'); options.id = `sftp-options-${session.id}`; options.classList.toggle('hidden', !browser.optionsOpen);
   const more = button('⋯', 'icon-button sftp-options-toggle', () => { browser.optionsOpen = !browser.optionsOpen; renderFileBrowser(session); });
   more.title = t('Tuỳ chọn SFTP'); more.setAttribute('aria-label',more.title); more.setAttribute('aria-expanded',String(Boolean(browser.optionsOpen))); more.setAttribute('aria-controls',options.id); more.dataset.sftpControl = 'options'; heading.append(more);
@@ -923,7 +924,14 @@ function renderFileBrowser(session) {
   if (browser.failures?.length) transfer.append(button(t('Chi tiết lỗi'), 'text-button', () => utilityDialog(t('Truyền file thất bại'), browser.failures.join('\n\n'), { acceptLabel: t('Đóng') })));
   const resize = node('div','sftp-resizer'); resize.tabIndex = 0; resize.setAttribute('role','separator'); resize.setAttribute('aria-orientation','vertical'); resize.setAttribute('aria-label',t('Đổi chiều rộng khung SFTP'));
   const toolbar = node('div', 'sftp-toolbar'); toolbar.append(nav, search, actions);
-  options.append(historyBar, crumbs, bookmarks, viewControls, hiddenLabel, extraActions, dropHint, consoleButton);
+  options.append(historyBar, crumbs, bookmarks, viewControls, hiddenLabel, extraActions, dropHint);
+  // The root channel needs the Windows private SFTP connection; Unix shares the login's own user.
+  if (state.platform === 'windows') {
+    const sudoButton = button(browser.sudo ? t('Tắt quyền sudo') : t('Duyệt bằng sudo (root)'), 'secondary-button', () => toggleSftpSudo(session), 'lock');
+    sudoButton.disabled = browser.busy || browser.uploading || !session.running;
+    options.append(sudoButton);
+  }
+  options.append(consoleButton);
   pane.append(heading, toolbar, options, fileBrowserSelection(session), message, listing, transfer, dropOverlay, resize);
   options.scrollTop = optionsScrollTop;
   toolbar.scrollTop = toolbarScrollTop;
@@ -975,6 +983,24 @@ function resumeFileBrowser(session, refresh = false) {
     const next = browser.pendingNavigation; browser.pendingNavigation = null; browser.refreshPending = false;
     refreshFileBrowser(session,next.path,next.index);
   } else if (browser.refreshPending || refresh) { browser.refreshPending = false; refreshFileBrowser(session); }
+}
+
+async function toggleSftpSudo(session) {
+  const browser = session.browser;
+  if (!browser || browser.busy || browser.uploading) return toast(t('SFTP đang bận. Hãy chờ thao tác hiện tại hoàn tất.'), true);
+  try {
+    if (browser.sudo) {
+      await request('sftpSudo', { id: session.id, enable: false });
+      browser.sudo = false; toast(t('Đã tắt quyền sudo.'));
+    } else {
+      const password = await utilityDialog(t('Duyệt file bằng quyền root'), t('Khung SFTP sẽ chạy sudo trên server để đọc và sửa file của root. Nhập mật khẩu sudo của tài khoản đang đăng nhập. Mật khẩu chỉ dùng cho phiên này và không được lưu.'), { input: '', secret: true, label: t('Mật khẩu sudo'), acceptLabel: t('Bật sudo') });
+      if (password === null || state.sessions.get(session.id) !== session || !session.running) return;
+      browser.busy = true; browser.busyLabel = t('Đang bật quyền sudo…'); renderFileBrowser(session);
+      try { await request('sftpSudo', { id: session.id, enable: true, password }); } finally { browser.busy = false; }
+      browser.sudo = true; toast(t('Đã bật quyền sudo cho khung SFTP.'));
+    }
+  } catch (error) { browser.busy = false; toast(error.message, true); }
+  if (state.sessions.get(session.id) === session && session.running) refreshFileBrowser(session, browser.path);
 }
 
 function toggleFileBrowser(session) {

@@ -812,5 +812,22 @@
   "Điền tham số hợp lệ để xem lệnh.": "有効なパラメーターを入力するとプレビューが表示されます。",
   "Lệnh có tham số dùng cú pháp shell POSIX.": "パラメーター付きコマンドはPOSIXシェルの構文を使用します。",
   "Dùng tham số": "パラメーターを使う",
-  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "POSIXシェルコマンドの独立した引数に {{ten}} を使います。例: grep -F -e {{mau}} -- {{tep}}。"
+  "Dùng {{ten}} làm đối số riêng trong một lệnh shell POSIX, ví dụ: grep -F -e {{mau}} -- {{tep}}.": "POSIXシェルコマンドの独立した引数に {{ten}} を使います。例: grep -F -e {{mau}} -- {{tep}}。",
+  "Đang dùng sudo": "sudo使用中",
+  "Tắt quyền sudo": "sudoをオフにする",
+  "Duyệt bằng sudo (root)": "sudo（root）で参照",
+  "SFTP đang bận. Hãy chờ thao tác hiện tại hoàn tất.": "SFTPは使用中です。現在の操作が完了するまでお待ちください。",
+  "Đã tắt quyền sudo.": "sudoをオフにしました。",
+  "Duyệt file bằng quyền root": "rootとしてファイルを参照",
+  "Khung SFTP sẽ chạy sudo trên server để đọc và sửa file của root. Nhập mật khẩu sudo của tài khoản đang đăng nhập. Mật khẩu chỉ dùng cho phiên này và không được lưu.": "SFTPパネルはサーバー上でsudoを実行し、root のファイルを読み書きします。ログイン中のアカウントのsudoパスワードを入力してください。パスワードはこのセッションでのみ使用され、保存されません。",
+  "Mật khẩu sudo": "sudoパスワード",
+  "Bật sudo": "sudoをオンにする",
+  "Đang bật quyền sudo…": "sudoをオンにしています…",
+  "Đã bật quyền sudo cho khung SFTP.": "SFTPパネルのsudoをオンにしました。",
+  "Chế độ sudo hiện chỉ hỗ trợ trên Windows.": "sudoモードは現在Windowsのみ対応しています。",
+  "Mật khẩu sudo không hợp lệ.": "sudoパスワードが無効です。",
+  "Không tìm thấy sftp-server trên server nên không thể dùng sudo.": "サーバーにsftp-serverが見つからないため、sudoを使用できません。",
+  "Tài khoản này không có quyền chạy sudo trên server.": "このアカウントにはサーバーでsudoを実行する権限がありません。",
+  "Server yêu cầu terminal để chạy sudo (requiretty) nên không thể dùng chế độ sudo.": "サーバーがsudoにターミナルを要求する（requiretty）ため、sudoモードを使用できません。",
+  "Mật khẩu sudo không đúng, hoặc sudo không hỏi mật khẩu trên tài khoản này.": "sudoパスワードが正しくないか、このアカウントではsudoがパスワードを要求しません。"
 }
