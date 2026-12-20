@@ -1,6 +1,6 @@
 {
-  "cargoLockSha256": "09207929e6ff60277b1a976a88851df7d45719720e7e3f18935840b62b34527d",
-  "npmLockSha256": "e88b9c63d08742399afb1ef4b06c0d1aa5d99cae89784b7217aad1b9f37f5424",
+  "cargoLockSha256": "0df9caf380b0ca3c8913d243552cec87028080588693e88783eaaa329ce986b8",
+  "npmLockSha256": "fc956c58205db91bc9c6899d06ba76b79d4dbd030d3e711db546cabaec62e4fa",
   "packages": [
     {
       "ecosystem": "cargo",
